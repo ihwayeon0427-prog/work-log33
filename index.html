@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>일용직 근무지원 관리 앱</title>
+    <!-- 모바일 웹앱(홈 화면 추가) 설정 -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="근무지원">
+    <meta name="application-name" content="근무지원">
+    <meta name="theme-color" content="#2563eb">
+    <!-- 별도 이미지 파일 없이 사용하는 홈 화면 아이콘 (SVG) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Cpath d='M30 52l14 14 26-30' stroke='%23ffffff' stroke-width='10' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232563eb'/%3E%3Cpath d='M30 52l14 14 26-30' stroke='%23ffffff' stroke-width='10' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tesseract.js CDN (브라우저 내 한글+영어 OCR) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 부드러운 스크롤바 및 커스텀 스타일 */
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* 숫자 입력창 화살표 제거 (모바일/데스크톱 깔끔한 UI) */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- 헤더 영역 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">일용직 근무지원 관리</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">지원 내역부터 일당 정산까지 한눈에 정리하세요</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnResetSample" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+                    샘플 초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- 1. 상단 요약 대시보드 (카드 4개) -->
+        <section aria-label="요약 대시보드" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- 전체 건수 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">전체 건수</span>
+                    <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="statTotalCount" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                    <span class="text-sm font-medium text-slate-500">건</span>
+                </div>
+                <p id="statTotalShiftBreakdown" class="text-xs text-slate-500 mt-1.5 font-medium">주간 0건 · 야간 0건</p>
+            </div>
+
+            <!-- 이번 달 근무 건수 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">이번 달 근무 건수</span>
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </span>
+                </div>
+            <div class="p-5 space-y-4">
+                <!-- 사진(스크린샷)으로 자동 입력 (OCR) 영역 -->
+                <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base" aria-hidden="true">📷</span>
+                            <div>
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-800">사진(스크린샷)으로 자동 입력</h3>
+                                <p class="text-[11px] text-slate-500">공고 캡처 이미지를 올리면 글자를 읽어 아래 입력창과 폼에 자동으로 채워줍니다</p>
+                            </div>
+                        </div>
+                        <button id="btnClearImage" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-white/80 transition-colors">
+                            이미지 제거
+                        </button>
+                    </div>
+
+                    <!-- 드래그 앤 드롭 업로드 존 -->
+                    <div id="ocrDropzone" tabindex="0" role="button" aria-label="공고 이미지 업로드 영역"
+                        class="relative flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-indigo-300 bg-white/80 hover:bg-white hover:border-indigo-500 px-4 py-5 text-center cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <input id="ocrFileInput" type="file" accept="image/*" class="hidden">
+                        <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-700">클릭해서 공고 사진 선택 또는 여기로 드래그</p>
+                        <p class="text-[11px] text-slate-400">JPG, PNG, WEBP 지원 (선명한 캡처일수록 정확도가 높습니다)</p>
+                    </div>
+
+                    <!-- 선택된 이미지 미리보기 및 OCR 실행 버튼 -->
+                    <div id="ocrPreviewWrap" class="hidden flex flex-col sm:flex-row items-start sm:items-center gap-3.5 bg-white rounded-xl border border-indigo-100 p-3">
+                        <img id="ocrPreviewImg" src="" alt="업로드된 공고 이미지 미리보기" class="w-24 h-24 sm:w-20 sm:h-20 object-cover rounded-lg border border-slate-200 bg-slate-50 shrink-0">
+                        <div class="flex-1 min-w-0 space-y-2 w-full">
+                            <div class="flex items-center justify-between gap-2">
+                                <p id="ocrFileName" class="text-xs font-semibold text-slate-700 truncate">선택된 이미지</p>
+                                <button id="btnChangeImage" type="button" class="text-[11px] font-medium text-indigo-600 hover:underline shrink-0">
+                                    다른 사진 선택
+                                </button>
+                            </div>
+                            <button id="btnRunOCR" type="button"
+                                class="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+                                </svg>
+                                사진에서 글자 읽기 (OCR)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- OCR 진행 상태 및 프로그레스 바 -->
+                    <div id="ocrProgressWrap" class="hidden space-y-1.5 bg-white rounded-xl border border-indigo-100 p-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span id="ocrStatusText" class="font-medium text-indigo-700">준비 중...</span>
+                            <span id="ocrPercentText" class="font-bold text-indigo-700">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-indigo-100 rounded-full overflow-hidden">
+                            <div id="ocrProgressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- OCR 오류 안내 메시지 -->
+                    <div id="ocrErrorNotice" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></div>
+                </div>
+
+                <textarea id="pasteInput" rows="3"
+                    placeholder="예) [진천 쿠팡 물류센터] 내일 12/19 야간 19:00~04:00 상하차/분류 급구! 일당 16.5만원, 셔틀버스 운행, 010-1234-5678"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow resize-y"></textarea>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div id="parseNotice" class="hidden text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl"></div>
+                    <div class="flex items-center gap-2 sm:ml-auto">
+                        <button id="btnClearPaste" type="button"
+                            class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                            지우기
+                        </button>
+                        <button id="btnAutoFill" type="button"
+                            class="px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl shadow-sm transition-colors flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            자동 입력하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 근무 기록 추가 폼 -->
+        <section aria-label="근무 기록 추가" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <h2 class="text-base font-bold text-slate-800">근무 기록 추가</h2>
+            </div>
+
+            <form id="workForm" class="p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                    <!-- 날짜 -->
+                    <div>
+                        <label for="inputDate" class="block text-xs font-semibold text-slate-600 mb-1.5">날짜 <span class="text-rose-500">*</span></label>
+                        <input type="date" id="inputDate" required
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+
+                    <!-- 근무 시간대 (주간/야간) -->
+                    <div>
+                        <label for="inputShift" class="block text-xs font-semibold text-slate-600 mb-1.5">근무 시간대</label>
+                        <select id="inputShift"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                            <option value="주간">☀️ 주간</option>
+                            <option value="야간">🌙 야간</option>
+                        </select>
+                    </div>
+
+                    <!-- 현장/업체명 -->
+                    <div>
+                        <label for="inputSite" class="block text-xs font-semibold text-slate-600 mb-1.5">현장/업체명 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputSite" required placeholder="예: 쿠팡 이천센터, OO건설"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+
+                    <!-- 직종/역할 -->
+                    <div>
+                        <label for="inputRole" class="block text-xs font-semibold text-slate-600 mb-1.5">직종/역할</label>
+                        <input type="text" id="inputRole" placeholder="예: 조공, 포장, 상하차, 안내"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+
+                    <!-- 일당 (원) -->
+                    <div>
+                        <label for="inputWage" class="block text-xs font-semibold text-slate-600 mb-1.5">일당 (원) <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <input type="number" id="inputWage" required min="0" step="1000" placeholder="150000"
+                                class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">원</span>
+                        </div>
+                    </div>
+
+                    <!-- 상태 -->
+                    <div>
+                        <label for="inputStatus" class="block text-xs font-semibold text-slate-600 mb-1.5">상태</label>
+                        <select id="inputStatus"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                            <option value="지원 완료">지원 완료</option>
+                            <option value="확정">확정</option>
+                            <option value="근무 완료">근무 완료</option>
+                            <option value="정산 완료">정산 완료</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 메모 및 추가 버튼 -->
+                <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-end">
+                    <div class="flex-1">
+                        <label for="inputMemo" class="block text-xs font-semibold text-slate-600 mb-1.5">메모</label>
+                        <input type="text" id="inputMemo" placeholder="집합 시간, 담당자 연락처, 준비물, 식사 제공 여부 등"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+                    <button type="submit"
+                        class="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2 shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        기록 추가
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- 3. 필터/검색 및 4. 근무 내역 목록 -->
+        <section aria-label="근무 내역 목록" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- 상단 필터 및 검색 바 -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col gap-3.5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- 상태별 필터 버튼 -->
+                        <div id="filterButtons" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-filter="전체" class="filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-800 text-white shadow-sm">
+                                전체
+                            </button>
+                            <button type="button" data-filter="지원 완료" class="filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">
+                                지원 완료
+                            </button>
+                            <button type="button" data-filter="확정" class="filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">
+                                확정
+                            </button>
+                            <button type="button" data-filter="근무 완료" class="filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">
+                                근무 완료
+                            </button>
+                            <button type="button" data-filter="정산 완료" class="filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">
+                                정산 완료
+                            </button>
+                        </div>
+
+                        <div class="hidden sm:block w-px h-5 bg-slate-200"></div>
+
+                        <!-- 근무 시간대(주간/야간) 필터 버튼 -->
+                        <div id="shiftFilterButtons" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-shift="전체" class="shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-blue-600 text-white shadow-sm">
+                                전체 시간대
+                            </button>
+                            <button type="button" data-shift="주간" class="shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/70">
+                                ☀️ 주간
+                            </button>
+                            <button type="button" data-shift="야간" class="shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70">
+                                🌙 야간
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 검색창 -->
+                    <div class="relative w-full lg:w-64 shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" id="searchInput" placeholder="현장/업체명 또는 직종 검색..."
+                            class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 데스크톱 테이블 뷰 -->
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <th class="px-5 py-3.5 w-32">날짜</th>
+                            <th class="px-4 py-3.5 w-24">시간대</th>
+                            <th class="px-5 py-3.5">현장 / 업체명</th>
+                            <th class="px-5 py-3.5 w-32">직종 / 역할</th>
+                            <th class="px-5 py-3.5 w-36 text-right">일당</th>
+                            <th class="px-5 py-3.5 w-40">상태 (변경 가능)</th>
+                            <th class="px-5 py-3.5">메모</th>
+                            <th class="px-5 py-3.5 w-20 text-center">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="desktopListBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- JS로 렌더링 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 모바일 카드 뷰 -->
+            <div id="mobileListContainer" class="md:hidden divide-y divide-slate-100">
+                <!-- JS로 렌더링 -->
+            </div>
+
+            <!-- 빈 상태 안내 문구 -->
+            <div id="emptyState" class="hidden py-14 px-4 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">표시할 근무 기록이 없습니다.</p>
+                <p class="text-xs text-slate-400 mt-1">위 양식에서 새 기록을 추가하거나 필터/검색 조건을 변경해 보세요.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 토스트 알림 (alert 대체) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+            <span id="toastMessage">처리되었습니다.</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Date 객체를 YYYY-MM-DD 형식의 문자열로 변환
+         */
+        function formatDateISO(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        /**
+         * 원화 콤마 포맷팅
+         */
+        function formatKRW(amount) {
+            return Number(amount || 0).toLocaleString('ko-KR');
+        }
+
+        /**
+         * XSS 방지용 HTML 이스케이프
+         */
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * 토스트 알림 표시
+         */
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            toastMessage.textContent = message;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        /**
+         * 오늘 및 이번 달 기준 샘플 데이터 3건 생성
+         */
+        function createSampleData() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+
+            // 이번 달 내에서 자연스러운 날짜 3개 선택
+            const dateToday = formatDateISO(today);
+            const dateRecent = formatDateISO(new Date(year, month, Math.max(1, today.getDate() - 3)));
+            const dateEarlier = formatDateISO(new Date(year, month, Math.max(1, today.getDate() - 7)));
+
+            return [
+                {
+                    id: 'sample-1',
+                    date: dateToday,
+                    shift: '야간',
+                    site: '진천 OO물류센터',
+                    role: '상하차',
+                    wage: 165000,
+                    status: '확정',
+                    memo: '19:30 정문 앞 집합, 안전화 지참 (야간 수당 포함)'
+                },
+                {
+                    id: 'sample-2',
+                    date: dateRecent,
+                    shift: '주간',
+                    site: '안성 OO물류 허브',
+                    role: '피킹·포장',
+                    wage: 135000,
+                    status: '근무 완료',
+                    memo: '셔틀버스 이용, 점심 식사 제공'
+                },
+                {
+                    id: 'sample-3',
+                    date: dateEarlier,
+                    shift: '주간',
+                    site: '청주 OO유통센터',
+                    role: '입출고',
+                    wage: 130000,
+                    status: '정산 완료',
+                    memo: '당일 계좌 입금 확인 완료'
+                },
+                {
+                    id: 'sample-4',
+                    date: dateEarlier,
+                    shift: '야간',
+                    site: '천안 OO신선물류',
+                    role: '분류',
+                    wage: 155000,
+                    status: '지원 완료',
+                    memo: '야간조 지원 결과 대기 중'
+                }
+            ];
+        }
+
+        /**
+         * localStorage에서 데이터 불러오기 (기존 데이터 shift 누락 시 '주간' 기본값 보정)
+         */
+        function loadRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        records = parsed.map(item => ({
+                            ...item,
+                            shift: item.shift === '야간' ? '야간' : '주간'
+                        }));
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.error('데이터 로드 중 오류 발생:', error);
+            }
+            // 저장된 데이터가 없으면 샘플 데이터 로드
+            records = createSampleData();
+            saveRecords();
+        }
+
+        /**
+         * localStorage에 데이터 저장
+         */
+        function saveRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (error) {
+                console.error('데이터 저장 중 오류 발생:', error);
+            }
+        }
+
+        /**
+         * 상단 요약 대시보드 통계 계산 및 업데이트
+         */
+        function updateDashboard() {
+            const now = new Date();
+            const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            const totalCount = records.length;
+            const totalDayCount = records.filter(item => (item.shift || '주간') === '주간').length;
+            const totalNightCount = records.filter(item => item.shift === '야간').length;
+
+            // 이번 달 근무 건수: 현재 월 기준 '확정' 또는 '근무 완료'
+            const monthWorkItems = records.filter(item => {
+                const isCurrentMonth = item.date && item.date.startsWith(currentMonthPrefix);
+                return isCurrentMonth && (item.status === '확정' || item.status === '근무 완료');
+            });
+            const monthWorkCount = monthWorkItems.length;
+            const monthDayCount = monthWorkItems.filter(item => (item.shift || '주간') === '주간').length;
+            const monthNightCount = monthWorkItems.filter(item => item.shift === '야간').length;
+
+            // 확정된 총 예상 수익: '확정', '근무 완료', '정산 완료' 합계
+            const expectedIncome = records
+                .filter(item => ['확정', '근무 완료', '정산 완료'].includes(item.status))
+                .reduce((sum, item) => sum + Number(item.wage || 0), 0);
+
+            // 정산 완료 금액: '정산 완료' 합계
+            const settledIncome = records
+                .filter(item => item.status === '정산 완료')
+                .reduce((sum, item) => sum + Number(item.wage || 0), 0);
+
+            statTotalCount.textContent = formatKRW(totalCount);
+            statTotalShiftBreakdown.textContent = `주간 ${formatKRW(totalDayCount)}건 · 야간 ${formatKRW(totalNightCount)}건`;
+            statMonthWorkCount.textContent = formatKRW(monthWorkCount);
+            statMonthLabel.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 확정/근무 완료`;
+            statMonthShiftBreakdown.textContent = `주간 ${formatKRW(monthDayCount)}건 · 야간 ${formatKRW(monthNightCount)}건`;
+            statExpectedIncome.textContent = formatKRW(expectedIncome);
+            statSettledIncome.textContent = formatKRW(settledIncome);
+        }
+
+        /**
+         * 필터 및 검색이 적용된 최신순 정렬 목록 반환
+         */
+        function getFilteredRecords() {
+            const query = currentSearch.trim().toLowerCase();
+
+            return records
+                .filter(item => {
+                    const itemShift = item.shift === '야간' ? '야간' : '주간';
+                    const matchFilter = currentFilter === '전체' || item.status === currentFilter;
+                    const matchShift = currentShiftFilter === '전체' || itemShift === currentShiftFilter;
+                    const matchSearch = !query ||
+                        (item.site && item.site.toLowerCase().includes(query)) ||
+                        (item.role && item.role.toLowerCase().includes(query)) ||
+                        (item.memo && item.memo.toLowerCase().includes(query));
+                    return matchFilter && matchShift && matchSearch;
+                })
+                .sort((a, b) => {
+                    // 날짜 최신순 정렬 (같으면 최근 등록순)
+                    if (a.date !== b.date) {
+                        return b.date.localeCompare(a.date);
+                    }
+                    return String(b.id).localeCompare(String(a.id));
+                });
+        }
+
+        /**
+         * 근무 시간대(주간/야간) 뱃지 HTML 생성
+         */
+        function buildShiftBadgeHTML(shift) {
+            if (shift === '야간') {
+                return `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-900 text-indigo-50 border border-indigo-700/60 shadow-sm whitespace-nowrap">
+                        <span aria-hidden="true">🌙</span> 야간
+                    </span>
+                `;
+            }
+            return `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                    <span aria-hidden="true">☀️</span> 주간
+                </span>
+            `;
+        }
+
+        /**
+         * 상태 선택 드롭다운 HTML 생성
+         */
+        function buildStatusSelectHTML(id, currentStatus) {
+            const styleClass = STATUS_STYLES[currentStatus] || STATUS_STYLES['지원 완료'];
+            const options = STATUS_LIST.map(status =>
+                `<option value="${status}" ${status === currentStatus ? 'selected' : ''}>${status}</option>`
+            ).join('');
+
+            return `
+                <select data-id="${escapeHTML(id)}" aria-label="상태 변경"
+                    class="status-select text-xs font-semibold rounded-lg border px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 transition-colors ${styleClass}">
+                    ${options}
+                </select>
+            `;
+        }
+
+        /**
+         * 목록 및 대시보드 전체 렌더링
+         */
+        function render() {
+            updateDashboard();
+
+            const filtered = getFilteredRecords();
+
+            if (filtered.length === 0) {
+                desktopListBody.innerHTML = '';
+                mobileListContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            // 1. 데스크톱 테이블 렌더링
+            desktopListBody.innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-5 py-4 text-slate-600 font-medium whitespace-nowrap">${escapeHTML(item.date)}</td>
+                    <td class="px-4 py-4 whitespace-nowrap">${buildShiftBadgeHTML(item.shift)}</td>
+                    <td class="px-5 py-4 font-semibold text-slate-900">${escapeHTML(item.site)}</td>
+                    <td class="px-5 py-4 text-slate-600">${escapeHTML(item.role || '-')}</td>
+                    <td class="px-5 py-4 text-right font-semibold text-slate-900 whitespace-nowrap">${formatKRW(item.wage)}원</td>
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        ${buildStatusSelectHTML(item.id, item.status)}
+                    </td>
+                    <td class="px-5 py-4 text-slate-500 text-xs max-w-xs truncate" title="${escapeHTML(item.memo || '')}">
+                        ${escapeHTML(item.memo || '-')}
+                    </td>
+                    <td class="px-5 py-4 text-center whitespace-nowrap">
+                        <button type="button" data-id="${escapeHTML(item.id)}" aria-label="기록 삭제"
+                            class="delete-btn p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // 2. 모바일 카드 렌더링
+            mobileListContainer.innerHTML = filtered.map(item => `
+                <div class="p-4 space-y-3 hover:bg-slate-50/60 transition-colors">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-xs font-medium text-slate-400">${escapeHTML(item.date)}</span>
+                                ${buildShiftBadgeHTML(item.shift)}
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900">${escapeHTML(item.site)}</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">${escapeHTML(item.role || '직종 미입력')}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-sm font-bold text-slate-900">${formatKRW(item.wage)}원</div>
+                        </div>
+                    </div>
+
+                    ${item.memo ? `<p class="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100">${escapeHTML(item.memo)}</p>` : ''}
+
+                    <div class="flex items-center justify-between pt-1">
+                        ${buildStatusSelectHTML(item.id, item.status)}
+                        <button type="button" data-id="${escapeHTML(item.id)}"
+                            class="delete-btn text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            삭제
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * 이벤트 바인딩
+         */
+        function bindEvents() {
+            // 0-A. OCR 이미지 업로드 및 드래그 앤 드롭 이벤트
+            ocrDropzone.addEventListener('click', () => ocrFileInput.click());
+            ocrDropzone.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    ocrFileInput.click();
+                }
+            });
+
+            btnChangeImage.addEventListener('click', () => ocrFileInput.click());
+            btnClearImage.addEventListener('click', resetOCRImage);
+            btnRunOCR.addEventListener('click', runOCR);
+
+            ocrFileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) handleImageFile(file);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                ocrDropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ocrDropzone.classList.add('border-indigo-500', 'bg-indigo-50/70');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                ocrDropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ocrDropzone.classList.remove('border-indigo-500', 'bg-indigo-50/70');
+                });
+            });
+
+            ocrDropzone.addEventListener('drop', (e) => {
+                const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (file) handleImageFile(file);
+            });
+
+            // 0. 공고 텍스트 붙여넣기 자동 입력 버튼
+            btnAutoFill.addEventListener('click', () => {
+                const rawText = pasteInput.value.trim();
+                if (!rawText) {
+                    showToast('먼저 공고 텍스트를 붙여넣어 주세요.');
+                    pasteInput.focus();
+                    return;
+                }
+
+                applyAutoFillFromText(rawText, false);
+            });
+
+            // 0-1. 붙여넣기 지우기 버튼
+            btnClearPaste.addEventListener('click', () => {
+                pasteInput.value = '';
+                parseNotice.classList.add('hidden');
+                pasteInput.focus();
+            });
+
+            // 0-2. 예시 문구 넣기 버튼
+            btnPasteSample.addEventListener('click', () => {
+                pasteInput.value = '[진천 쿠팡 물류센터] 내일 야간 19:00~04:00 상하차/분류 급구!\n일당 16.5만원, 셔틀버스 운행, 야식 제공\n지원문의: 010-1234-5678';
+                parseNotice.classList.add('hidden');
+                pasteInput.focus();
+            });
+
+            // 1. 근무 기록 추가 폼 제출
+            workForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                const site = inputSite.value.trim();
+                const wage = Number(inputWage.value);
+
+                if (!site) {
+                    showToast('현장/업체명을 입력해 주세요.');
+                    inputSite.focus();
+                    return;
+                }
+                if (isNaN(wage) || wage < 0) {
+                    showToast('올바른 일당 금액을 입력해 주세요.');
+                    inputWage.focus();
+                    return;
+                }
+
+                const newRecord = {
+                    id: String(Date.now()),
+                    date: inputDate.value || formatDateISO(new Date()),
+                    shift: inputShift.value === '야간' ? '야간' : '주간',
+                    site: site,
+                    role: inputRole.value.trim(),
+                    wage: wage,
+                    status: inputStatus.value,
+                    memo: inputMemo.value.trim()
+                };
+
+                records.unshift(newRecord);
+                saveRecords();
+                render();
+
+                // 폼 일부 초기화 (날짜는 유지해 연속 입력 편의 제공)
+                inputSite.value = '';
+                inputRole.value = '';
+                inputWage.value = '';
+                inputMemo.value = '';
+                inputSite.focus();
+
+                showToast('새 근무 기록이 추가되었습니다.');
+            });
+
+            // 2. 상태 필터 버튼 클릭
+            filterButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+
+                    filterButtons.forEach(b => {
+                        if (b === btn) {
+                            b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-800 text-white shadow-sm';
+                        } else {
+                            b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200';
+                        }
+                    });
+
+                    render();
+                });
+            });
+
+            // 2-1. 근무 시간대(주간/야간) 필터 버튼 클릭
+            shiftFilterButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentShiftFilter = btn.dataset.shift;
+
+                    shiftFilterButtons.forEach(b => {
+                        const s = b.dataset.shift;
+                        if (b === btn) {
+                            if (s === '주간') {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-amber-500 text-white shadow-sm';
+                            } else if (s === '야간') {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-indigo-900 text-white shadow-sm';
+                            } else {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-blue-600 text-white shadow-sm';
+                            }
+                        } else {
+                            if (s === '주간') {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/70';
+                            } else if (s === '야간') {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70';
+                            } else {
+                                b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200';
+                            }
+                        }
+                    });
+
+                    render();
+                });
+            });
+
+            // 3. 검색 입력
+            searchInput.addEventListener('input', (e) => {
+                currentSearch = e.target.value;
+                render();
+            });
+
+            // 4. 목록 내 상태 원클릭 변경 (이벤트 위임)
+            document.addEventListener('change', (e) => {
+                if (e.target.classList.contains('status-select')) {
+                    const id = e.target.dataset.id;
+                    const newStatus = e.target.value;
+                    const target = records.find(item => String(item.id) === String(id));
+                    if (target) {
+                        target.status = newStatus;
+                        saveRecords();
+                        render();
+                        showToast(`상태가 '${newStatus}'(으)로 변경되었습니다.`);
+                    }
+                }
+            });
+
+            // 5. 목록 내 삭제 버튼 클릭 (이벤트 위임)
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.delete-btn');
+                if (btn) {
+                    const id = btn.dataset.id;
+                    records = records.filter(item => String(item.id) !== String(id));
+                    saveRecords();
+                    render();
+                    showToast('근무 기록이 삭제되었습니다.');
+                }
+            });
+
+            // 6. 샘플 데이터 초기화 버튼
+            btnResetSample.addEventListener('click', () => {
+                records = createSampleData();
+                saveRecords();
+                currentFilter = '전체';
+                currentShiftFilter = '전체';
+                currentSearch = '';
+                searchInput.value = '';
+                filterButtons.forEach(b => {
+                    if (b.dataset.filter === '전체') {
+                        b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-800 text-white shadow-sm';
+                    } else {
+                        b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200';
+                    }
+                });
+                shiftFilterButtons.forEach(b => {
+                    const s = b.dataset.shift;
+                    if (s === '전체') {
+                        b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-blue-600 text-white shadow-sm';
+                    } else if (s === '주간') {
+                        b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/70';
+                    } else {
+                        b.className = 'shift-filter-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70';
+                    }
+                });
+                render();
+                showToast('샘플 데이터로 초기화되었습니다.');
+            });
+        }
+
+        // 앱 초기화
+        function init() {
+            inputDate.value = formatDateISO(new Date());
+            loadRecords();
+            bindEvents();
+            render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
